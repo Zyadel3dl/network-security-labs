@@ -1,0 +1,30 @@
+Router#show ip interface brief
+Interface                  IP-Address      OK? Method Status                Protocol
+GigabitEthernet0/0         198.51.100.1    YES manual up                    up      
+GigabitEthernet0/1         203.0.113.1     YES manual up                    up      
+GigabitEthernet0/2         unassigned      YES unset  administratively down down    
+GigabitEthernet0/3         unassigned      YES unset  administratively down down    
+Router#show running-config | section ^interface
+interface GigabitEthernet0/0
+ ip address 198.51.100.1 255.255.255.252
+ duplex auto
+ speed auto
+ media-type rj45
+interface GigabitEthernet0/1
+ ip address 203.0.113.1 255.255.255.252
+ duplex auto
+ speed auto
+ media-type rj45
+interface GigabitEthernet0/2
+ no ip address
+ shutdown
+ duplex auto
+ speed auto
+ media-type rj45
+interface GigabitEthernet0/3
+ no ip address
+ shutdown
+ duplex auto
+ speed auto
+ media-type rj45
+Router#

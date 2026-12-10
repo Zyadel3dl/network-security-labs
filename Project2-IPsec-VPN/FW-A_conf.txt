@@ -1,0 +1,159 @@
+PROJECT 2 - SITE-TO-SITE IPSEC VPN
+Configuration archive (sanitized)
+Captured device: FW-A (FortiGate-VM64-KVM)
+FortiOS: 7.0.13 build 0566
+
+IMPORTANT: The encrypted PSK line was intentionally removed from this archive.
+
+===== FW-A: show system interface (received output, cleaned) =====
+config system interface
+    edit "port1"
+        set vdom "root"
+        set ip 198.51.100.2 255.255.255.252
+        set allowaccess ping https ssh
+        set type physical
+        set snmp-index 1
+    next
+    edit "port2"
+        set vdom "root"
+        set ip 10.10.10.1 255.255.255.0
+        set allowaccess ping https ssh
+        set type physical
+        set snmp-index 2
+    next
+    edit "port3"
+        set vdom "root"
+        set type physical
+        set snmp-index 3
+    next
+    edit "port4"
+        set vdom "root"
+        set type physical
+        set snmp-index 4
+    next
+    edit "port5"
+        set vdom "root"
+        set type physical
+        set snmp-index 5
+    next
+    edit "port6"
+        set vdom "root"
+        set type physical
+        set snmp-index 6
+    next
+    edit "port7"
+        set vdom "root"
+        set type physical
+        set snmp-index 7
+    next
+    edit "port8"
+        set vdom "root"
+        set type physical
+        set snmp-index 8
+    next
+    edit "port9"
+        set vdom "root"
+        set type physical
+        set snmp-index 9
+    next
+    edit "port10"
+        set vdom "root"
+        set type physical
+        set snmp-index 10
+    next
+    edit "naf.root"
+        set vdom "root"
+        set type tunnel
+        set src-check disable
+        set snmp-index 11
+    next
+    edit "l2t.root"
+        set vdom "root"
+        set type tunnel
+        set snmp-index 12
+    next
+    edit "ssl.root"
+        set vdom "root"
+        set type tunnel
+        set alias "SSL VPN interface"
+        set snmp-index 13
+    next
+    edit "fortilink"
+        set vdom "root"
+        set fortilink enable
+        set ip 10.255.1.1 255.255.255.0
+        set allowaccess ping fabric
+        set type aggregate
+        set lldp-reception enable
+        set lldp-transmission enable
+        set snmp-index 14
+    next
+    edit "S2S-IPsec"
+        set vdom "root"
+        set type tunnel
+        set snmp-index 15
+        set interface "port1"
+    next
+end
+
+===== FW-A: show vpn ipsec phase1-interface (PSK removed) =====
+config vpn ipsec phase1-interface
+    edit "S2S-IPsec"
+        set interface "port1"
+        set ike-version 2
+        set peertype any
+        set net-device disable
+        set proposal des-sha256
+        set dhgrp 14
+        set remote-gw 203.0.113.2
+        [PSK line removed]
+    next
+end
+
+===== FW-A: show vpn ipsec phase2-interface =====
+config vpn ipsec phase2-interface
+    edit "S2S-IPsec-P2"
+        set phase1name "S2S-IPsec"
+        set proposal des-sha256
+        set dhgrp 14
+        set auto-negotiate enable
+        set src-subnet 10.10.10.0 255.255.255.0
+        set dst-subnet 10.20.20.0 255.255.255.0
+    next
+end
+
+===== FW-A: show firewall policy =====
+config firewall policy
+    edit 1
+        set name "A-LAN-to-VPN"
+        set srcintf "port2"
+        set dstintf "S2S-IPsec"
+        set action accept
+        set srcaddr "all"
+        set dstaddr "all"
+        set schedule "always"
+        set service "PING"
+        set logtraffic all
+    next
+    edit 2
+        set name "A-VPN-to-LAN"
+        set srcintf "S2S-IPsec"
+        set dstintf "port2"
+        set action accept
+        set srcaddr "all"
+        set dstaddr "all"
+        set schedule "always"
+        set service "PING"
+        set logtraffic all
+    next
+end
+
+===== FW-A: get vpn ipsec tunnel summary =====
+'S2S-IPsec' 203.0.113.2:0 selectors(total,up): 1/1 rx(pkt,err): 10/0 tx(pkt,err): 10/0
+
+===== Missing output to add later =====
+- FW-A static routes: the submitted command was mistyped as "w router static" and returned Unknown action. Run: show router static
+- FW-B outputs: show system interface; show router static; show vpn ipsec phase1-interface (remove any psksecret line); show vpn ipsec phase2-interface; show firewall policy; get vpn ipsec tunnel summary
+- ISP outputs: show ip interface brief; show running-config | section ^interface
+- PC-A and PC-B outputs: show
+- FW-A tunnel interface line was garbled in the pasted output; verify with: show system interface

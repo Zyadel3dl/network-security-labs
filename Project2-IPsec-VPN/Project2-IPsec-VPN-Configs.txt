@@ -1,0 +1,336 @@
+
+
+============================================================
+FW-B (FortiGate-VM64-KVM, FortiOS 7.0.13 build 0566)
+Sanitized configuration outputs
+============================================================
+
+===== FW-B: show system interface (clean complete copy) =====
+config system interface
+    edit "port1"
+        set vdom "root"
+        set ip 203.0.113.2 255.255.255.252
+        set allowaccess ping
+        set type physical
+        set snmp-index 1
+    next
+    edit "port2"
+        set vdom "root"
+        set ip 10.20.20.1 255.255.255.0
+        set allowaccess ping
+        set type physical
+        set snmp-index 2
+    next
+    edit "port3"
+        set vdom "root"
+        set type physical
+        set snmp-index 3
+    next
+    edit "port4"
+        set vdom "root"
+        set type physical
+        set snmp-index 4
+    next
+    edit "port5"
+        set vdom "root"
+        set type physical
+        set snmp-index 5
+    next
+    edit "port6"
+        set vdom "root"
+        set type physical
+        set snmp-index 6
+    next
+    edit "port7"
+        set vdom "root"
+        set type physical
+        set snmp-index 7
+    next
+    edit "port8"
+        set vdom "root"
+        set type physical
+        set snmp-index 8
+    next
+    edit "port9"
+        set vdom "root"
+        set type physical
+        set snmp-index 9
+    next
+    edit "port10"
+        set vdom "root"
+        set type physical
+        set snmp-index 10
+    next
+    edit "naf.root"
+        set vdom "root"
+        set type tunnel
+        set src-check disable
+        set snmp-index 11
+    next
+    edit "l2t.root"
+        set vdom "root"
+        set type tunnel
+        set snmp-index 12
+    next
+    edit "ssl.root"
+        set vdom "root"
+        set type tunnel
+        set alias "SSL VPN interface"
+        set snmp-index 13
+    next
+    edit "fortilink"
+        set vdom "root"
+        set fortilink enable
+        set ip 10.255.1.1 255.255.255.0
+        set allowaccess ping fabric
+        set type aggregate
+        set lldp-reception enable
+        set lldp-transmission enable
+        set snmp-index 14
+    next
+    edit "S2S-IPsec"
+        set vdom "root"
+        set type tunnel
+        set snmp-index 15
+        set interface "port1"
+    next
+end
+
+===== FW-B: show vpn ipsec phase1-interface (PSK line removed) =====
+config vpn ipsec phase1-interface
+    edit "S2S-IPsec"
+        set interface "port1"
+        set ike-version 2
+        set peertype any
+        set net-device disable
+        set proposal des-sha256
+        set dhgrp 14
+        set remote-gw 198.51.100.2
+        [PSK line removed]
+    next
+end
+
+===== FW-B: show vpn ipsec phase2-interface =====
+config vpn ipsec phase2-interface
+    edit "S2S-IPsec-P2"
+        set phase1name "S2S-IPsec"
+        set proposal des-sha256
+        set dhgrp 14
+        set auto-negotiate enable
+        set src-subnet 10.20.20.0 255.255.255.0
+        set dst-subnet 10.10.10.0 255.255.255.0
+    next
+end
+
+===== FW-B: show firewall policy (UUIDs omitted) =====
+config firewall policy
+    edit 1
+        set name "B-LAN-to-VPN"
+        set srcintf "port2"
+        set dstintf "S2S-IPsec"
+        set action accept
+        set srcaddr "all"
+        set dstaddr "all"
+        set schedule "always"
+        set service "PING"
+        set logtraffic all
+    next
+    edit 2
+        set name "B-VPN-to-LAN"
+        set srcintf "S2S-IPsec"
+        set dstintf "port2"
+        set action accept
+        set srcaddr "all"
+        set dstaddr "all"
+        set schedule "always"
+        set service "PING"
+        set logtraffic all
+    next
+end
+
+===== FW-B: get vpn ipsec tunnel summary =====
+'S2S-IPsec' 198.51.100.2:0 selectors(total,up): 1/1 rx(pkt,err): 10/0 tx(pkt,err): 10/0
+
+===== FW-B output still missing =====
+- Static routes: the pasted "show router static" command was interleaved into interface output and did not include its actual result. Run it again by itself: show router static
+
+===== FW-B: show router static =====
+config router static
+    edit 1
+        set gateway 203.0.113.1
+        set device "port1"
+    next
+    edit 2
+        set dst 10.10.10.0 255.255.255.0
+        set device "S2S-IPsec"
+    next
+end
+
+FW-B static routes confirmed from the latest device output.
+
+===== FW-A: show router static =====
+config router static
+    edit 1
+        set gateway 198.51.100.1
+        set device "port1"
+    next
+    edit 2
+        set dst 10.20.20.0 255.255.255.0
+        set device "S2S-IPsec"
+    next
+end
+
+===== FW-A: show system interface (clean complete copy) =====
+config system interface
+    edit "port1"
+        set vdom "root"
+        set ip 198.51.100.2 255.255.255.252
+        set allowaccess ping https ssh
+        set type physical
+        set snmp-index 1
+    next
+    edit "port2"
+        set vdom "root"
+        set ip 10.10.10.1 255.255.255.0
+        set allowaccess ping https ssh
+        set type physical
+        set snmp-index 2
+    next
+    edit "port3"
+        set vdom "root"
+        set type physical
+        set snmp-index 3
+    next
+    edit "port4"
+        set vdom "root"
+        set type physical
+        set snmp-index 4
+    next
+    edit "port5"
+        set vdom "root"
+        set type physical
+        set snmp-index 5
+    next
+    edit "port6"
+        set vdom "root"
+        set type physical
+        set snmp-index 6
+    next
+    edit "port7"
+        set vdom "root"
+        set type physical
+        set snmp-index 7
+    next
+    edit "port8"
+        set vdom "root"
+        set type physical
+        set snmp-index 8
+    next
+    edit "port9"
+        set vdom "root"
+        set type physical
+        set snmp-index 9
+    next
+    edit "port10"
+        set vdom "root"
+        set type physical
+        set snmp-index 10
+    next
+    edit "naf.root"
+        set vdom "root"
+        set type tunnel
+        set src-check disable
+        set snmp-index 11
+    next
+    edit "l2t.root"
+        set vdom "root"
+        set type tunnel
+        set snmp-index 12
+    next
+    edit "ssl.root"
+        set vdom "root"
+        set type tunnel
+        set alias "SSL VPN interface"
+        set snmp-index 13
+    next
+    edit "fortilink"
+        set vdom "root"
+        set fortilink enable
+        set ip 10.255.1.1 255.255.255.0
+        set allowaccess ping fabric
+        set type aggregate
+        set lldp-reception enable
+        set lldp-transmission enable
+        set snmp-index 14
+    next
+    edit "S2S-IPsec"
+        set vdom "root"
+        set type tunnel
+        set snmp-index 15
+        set interface "port1"
+    next
+end
+
+FW-A routes and interfaces confirmed from the latest device output.
+
+============================================================
+ISP Router (IOS)
+============================================================
+
+===== ISP: show ip interface brief =====
+Interface                  IP-Address      OK? Method Status                Protocol
+GigabitEthernet0/0         198.51.100.1    YES manual up                    up
+GigabitEthernet0/1         203.0.113.1     YES manual up                    up
+GigabitEthernet0/2         unassigned      YES unset  administratively down down
+GigabitEthernet0/3         unassigned      YES unset  administratively down down
+
+===== ISP: show running-config | section ^interface =====
+interface GigabitEthernet0/0
+ ip address 198.51.100.1 255.255.255.252
+ duplex auto
+ speed auto
+ media-type rj45
+interface GigabitEthernet0/1
+ ip address 203.0.113.1 255.255.255.252
+ duplex auto
+ speed auto
+ media-type rj45
+interface GigabitEthernet0/2
+ no ip address
+ shutdown
+ duplex auto
+ speed auto
+ media-type rj45
+interface GigabitEthernet0/3
+ no ip address
+ shutdown
+ duplex auto
+ speed auto
+ media-type rj45
+
+===== Remaining outputs =====
+- PC-A: run "show" in the VPCS console and provide its output.
+- PC-B: run "show" in the VPCS console and provide its output.
+
+============================================================
+PC-A (VPCS)
+============================================================
+
+===== PC-A: show =====
+NAME   IP/MASK              GATEWAY           MAC                LPORT  RHOST:PORT
+PC-A   10.10.10.10/24       10.10.10.1        00:50:79:66:68:00  20056  127.0.0.1:20057
+       fe80::250:79ff:fe66:6800/64
+
+===== Remaining output =====
+- PC-B: run "show" in the VPCS console and provide its output.
+
+============================================================
+PC-B (VPCS)
+============================================================
+
+===== PC-B: show =====
+NAME   IP/MASK              GATEWAY           MAC                LPORT  RHOST:PORT
+PC-B   10.20.20.10/24       10.20.20.1        00:50:79:66:68:01  20058  127.0.0.1:20059
+       fe80::250:79ff:fe66:6801/64
+
+Configuration outputs collected for FW-A, FW-B, ISP, PC-A, and PC-B.

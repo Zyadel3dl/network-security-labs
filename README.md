@@ -87,16 +87,3 @@ Windows Firewall was blocking inbound ICMP on the server. Resolved by adding an 
 
 ## Skills Demonstrated
 VLANs and 802.1Q trunking, inter-VLAN routing on FortiGate, firewall policy design (least privilege), NAT, DHCP, traffic logging, troubleshooting, configuration documentation.
-
----
-
-# Project 2: Site-to-Site IPsec VPN
-
-A route-based site-to-site IPsec lab connecting two LANs through an IOSv ISP router, with FortiGate firewalls on both ends. The IKEv2 tunnel was verified with an active Phase 2 selector and successful bidirectional LAN-to-LAN ping tests.
-
-- [Project documentation, GNS3 file, sanitized configurations, and screenshots](Project2-IPsec-VPN/README.md)
-- [GNS3 project](Project2-IPsec-VPN/Project2-IPsec-VPN.gns3)
-- [Sanitized device configurations](Project2-IPsec-VPN/Project2-IPsec-VPN-Configs.txt)
-- [Topology](Project2-IPsec-VPN/topology.png)
-
-The evaluation VM restricted the available encryption proposals to DES. This configuration is documented for an isolated lab only, not for production use.

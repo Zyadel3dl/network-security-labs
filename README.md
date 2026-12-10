@@ -1,13 +1,40 @@
 # Project 1: Secure Enterprise Network with FortiGate
 
-A segmented enterprise network built in GNS3, using a FortiGate firewall for inter-VLAN routing, NAT, and policy-based access control.
+A two-VLAN campus network on a single FortiGate: inter-VLAN routing on the firewall so every flow between users and servers is inspected, DHCP for the user VLAN, source-NAT for internet access, and explicit least-privilege policy with full session logging. Built and verified in GNS3 with a Cisco IOSvL2 access switch and a Windows Server host.
 
-## Objectives
-- Segment the network into Users and Servers VLANs
-- Route between VLANs on the firewall, so all inter-VLAN traffic is inspected
-- Apply least-privilege firewall policies with traffic logging
-- Provide internet access through NAT
-- Verify the design with functional and security tests
+## Design decisions
+
+**Inter-VLAN routing on the firewall, not on the switch.** The switch is a pure
+Layer 2 device with one 802.1Q trunk to the FortiGate (Gi0/0 to port2, VLANs 10
+and 20 tagged). Routing on the firewall means a policy sits between users and
+servers, so the "servers cannot initiate connections to users" rule is enforced
+by the same device that logs it. A Layer 3 switch would have moved that traffic
+past the inspection point.
+
+**Least privilege, with the default deny logged.** Users reach the internet and
+the server subnet; servers reach the internet for updates only. Nothing else is
+permitted. An explicit `Deny-All` policy sits at the end of the policy list with
+`logtraffic all`, so a blocked flow produces evidence instead of silence.
+
+**Management access is in-band on the server VLAN.** HTTPS and SSH are enabled on
+the VLAN20 interface (192.168.20.1) and the admin account is restricted with a
+trusthost entry for 192.168.20.0/24. The WAN interface answers ping only, so
+there is no admin listener on the untrusted side.
+
+**DHCP on the FortiGate, static addressing on the server.** User hosts take leases
+from 192.168.10.100-200; the server keeps 192.168.20.10 so policy objects and the
+RDP test are stable.
+
+## Lab environment
+
+| Component | Image / version | Note |
+|---|---|---|
+| GNS3 | 2.2.61 | `Lab1.gns3` |
+| FortiGate | `FGT_VM64_KVM-v7.0.13.M-build0566-FORTINET.out.kvm.qcow2` | FortiOS 7.0.13 build 0566, 10 interfaces, second disk `empty30G.qcow2` for logs |
+| Access switch | `viosl2-adventerprisek9-m.SSA.high_iron_20180619.qcow2` | Cisco IOSvL2, IOS 15.2 |
+| Server | `win2k12r2-fortigate.qcow2` | Windows Server 2012 R2 |
+| Clients | VPCS | PC1 192.168.10.100, PC2 192.168.10.101 (DHCP) |
+| WAN | GNS3 NAT cloud (`nat0` -> `virbr0`) | FortiGate port1 on DHCP |
 
 ## Topology
 
@@ -39,10 +66,13 @@ A segmented enterprise network built in GNS3, using a FortiGate firewall for int
 | 1 | Users-to-Internet | VLAN10 | port1 | HTTP, HTTPS, DNS, PING | Yes |
 | 2 | Users-to-Servers | VLAN10 | VLAN20 | PING, DNS, RDP | No |
 | 3 | Servers-to-Internet | VLAN20 | port1 | HTTP, HTTPS, DNS, PING | Yes |
+| 4 | Deny-All | any | any | ALL | No |
 
-All other traffic is dropped by the implicit deny rule. Servers cannot initiate connections to Users. Logging is set to `all` on every policy.
+Policy 4 is an explicit deny with logging enabled. Denied traffic that reaches it appears in Forward Traffic with action `deny`. Servers cannot initiate connections to Users. Logging is set to `all` on every policy.
 
-## Testing and Results
+Management access is in-band. HTTPS and SSH are enabled on the VLAN20 interface (192.168.20.1) and the admin account is restricted with a trusthost entry for 192.168.20.0/24. `port1` on the WAN side answers ping only, so there is no admin listener on the untrusted side.
+
+## Verification
 
 **Functional tests** (`test-ping-success.png`)
 - Users receive an IP from the FortiGate DHCP server
@@ -73,17 +103,43 @@ end
 **Ping to the server failed even though routing was correct.**
 Windows Firewall was blocking inbound ICMP on the server. Resolved by adding an inbound ICMPv4 allow rule.
 
-## Files
+## Limitations and what I would do differently
 
-| File | Description |
-|---|---|
-| `Lab1.gns3` | GNS3 project file |
-| `FW-config.conf` | FortiGate configuration (passwords, certificates and keys removed) |
-| `SW1-config.txt` | Switch running configuration |
-| `topology.png` | Network diagram |
-| `test-ping-success.png` | Successful connectivity tests |
-| `fortigate-logs-*.png` | FortiGate traffic logs |
-| `security-test-*.png` | Policy enforcement test, before and after |
+- The switch has no management VLAN or management IP in this build; that and a
+  logging host are the next step, not tested state.
+- FortiOS 7.0.13 is used because it is the FortiGate VM image available as a GNS3
+  appliance for this lab. FortiOS 7.0 passed End of Support on 30 September 2025,
+  so this is a lab constraint, not a deployment recommendation; current work would
+  start on 7.4 or 7.6.
+- The server runs Windows Server 2012 R2 because a prebuilt GNS3 qcow2 exists for
+  it. Microsoft ended support for 2012 R2 on 10 October 2023. It is a test host
+  for RDP and ICMP behaviour only; nothing here should be read as a recommendation
+  to run 2012 R2.
+- Policies match services, not applications or users. A production build would add
+  an application control profile and an IPS sensor on the internet-facing policy.
+- No redundancy: one firewall, one switch, one link. The graduation project
+  (two FortiGates with OSPF failover) is the answer to that, and it is not in
+  this repository.
 
-## Skills Demonstrated
-VLANs and 802.1Q trunking, inter-VLAN routing on FortiGate, firewall policy design (least privilege), NAT, DHCP, traffic logging, troubleshooting, configuration documentation.
+## Repository layout
+
+```
+FW-config.conf              FortiGate configuration, sanitized (FortiOS 7.0.13)
+SW1-config.txt              Cisco IOSvL2 running configuration, sanitized
+Lab1.gns3                   GNS3 project file
+README.md                   This document
+LICENSE                     MIT
+.gitignore                  GNS3 runtime and editor artefacts
+topology.png                Topology diagram
+test-ping-success.png       Functional test: DHCP lease and pings
+fortigate-logs-1.png        Forward Traffic log
+fortigate-logs-2.png        Forward Traffic log
+fortigate-logs-3.png        Forward Traffic log
+security-test-before.png    Policy test: ping allowed
+security-test-after.png     Policy test: ping blocked
+Project2-IPsec-VPN/         Site-to-site IPsec VPN lab, see its README
+```
+
+## Project 2
+
+The site-to-site IPsec VPN lab lives in [`Project2-IPsec-VPN/`](Project2-IPsec-VPN/README.md).

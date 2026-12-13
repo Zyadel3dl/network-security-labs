@@ -118,7 +118,7 @@ Windows Firewall was blocking inbound ICMP on the server. Resolved by adding an 
 - Policies match services, not applications or users. A production build would add
   an application control profile and an IPS sensor on the internet-facing policy.
 - No redundancy: one firewall, one switch, one link. The graduation project
-  (two FortiGates with OSPF failover) is the answer to that, and it is not in
+  (two FortiGates on separate paths with OSPF) is the answer to that, and it is not in
   this repository.
 
 ## Repository layout

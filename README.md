@@ -1,145 +1,108 @@
-# Project 1: Secure Enterprise Network with FortiGate
+# Project 3: Dual-ISP SD-WAN with Health Check and Failover
 
-A two-VLAN campus network on a single FortiGate: inter-VLAN routing on the firewall so every flow between users and servers is inspected, DHCP for the user VLAN, source-NAT for internet access, and explicit least-privilege policy with full session logging. Built and verified in GNS3 with a Cisco IOSvL2 access switch and a Windows Server host.
+A FortiGate with two ISP uplinks in one SD-WAN zone. A ping health check probes both links against 8.8.8.8 and 1.1.1.1, ISP1 is preferred, and traffic moves to ISP2 when ISP1 fails its SLA, then moves back when it recovers. Built and verified in GNS3. The failure is injected **behind** ISP1, so the FortiGate's own link to ISP1 stays up and only the health check can detect it.
 
 ## Design decisions
 
-**Inter-VLAN routing on the firewall, not on the switch.** The switch is a pure
-Layer 2 device with one 802.1Q trunk to the FortiGate (Gi0/0 to port2, VLANs 10
-and 20 tagged). Routing on the firewall means a policy sits between users and
-servers, so the "servers cannot initiate connections to users" rule is enforced
-by the same device that logs it. A Layer 3 switch would have moved that traffic
-past the inspection point.
+**A simulated Internet router instead of the GNS3 NAT cloud.** A third IOSv router (`INTERNET`) sits behind both ISPs and owns two loopbacks, 8.8.8.8 and 1.1.1.1, which the health check probes. A NAT cloud gives one real path out, so a fault on a single ISP path cannot be created. With `INTERNET`, I can break one path and leave the other intact.
 
-**Least privilege, with the default deny logged.** Users reach the internet and
-the server subnet; servers reach the internet for updates only. Nothing else is
-permitted. An explicit `Deny-All` policy sits at the end of the policy list with
-`logtraffic all`, so a blocked flow produces evidence instead of silence.
+**Failure injected behind the ISP, not on the FortiGate link.** I shut `ISP1 Gi0/1` (the link to `INTERNET`). The FortiGate's port1 stays up, so link state alone would never trigger a failover. This is the case SD-WAN health checks exist for.
 
-**Management access is in-band on the server VLAN.** HTTPS and SSH are enabled on
-the VLAN20 interface (192.168.20.1) and the admin account is restricted with a
-trusthost entry for 192.168.20.0/24. The WAN interface answers ping only, so
-there is no admin listener on the untrusted side.
+**Active/Backup using SD-WAN rule mode `sla`.** `priority-members 1 2` prefers ISP1 and uses ISP2 only when ISP1 fails the SLA. Load balancing is not configured in this build.
 
-**DHCP on the FortiGate, static addressing on the server.** User hosts take leases
-from 192.168.10.100-200; the server keeps 192.168.20.10 so policy objects and the
-RDP test are stable.
+**One SD-WAN zone and one default route.** port1 and port2 are members of zone `WAN`. A single static default route points at the zone, and the firewall policy uses the zone as destination.
+
+**Least privilege kept from Project 1.** One allow policy (HTTP, HTTPS, DNS, PING from LAN) and an explicit `Deny-All` with `logtraffic all`.
 
 ## Lab environment
 
 | Component | Image / version | Note |
-|---|---|---|
-| GNS3 | 2.2.61 | `Lab1.gns3` |
-| FortiGate | `FGT_VM64_KVM-v7.0.13.M-build0566-FORTINET.out.kvm.qcow2` | FortiOS 7.0.13 build 0566, 10 interfaces, second disk `empty30G.qcow2` for logs |
-| Access switch | `viosl2-adventerprisek9-m.SSA.high_iron_20180619.qcow2` | Cisco IOSvL2, IOS 15.2 |
-| Server | `win2k12r2-fortigate.qcow2` | Windows Server 2012 R2 |
-| Clients | VPCS | PC1 192.168.10.100, PC2 192.168.10.101 (DHCP) |
-| WAN | GNS3 NAT cloud (`nat0` -> `virbr0`) | FortiGate port1 on DHCP |
+| --- | --- | --- |
+| GNS3 | 2.2.61 | |
+| FortiGate | FortiGate-VM64-KVM v7.0.13, build 0566 | VM, 3 interfaces used |
+| ISP1, ISP2, INTERNET | Cisco IOSv 15.6 | Routers |
+| Client | VPCS | PC1 192.168.10.100 (static) |
 
 ## Topology
 
-![Topology](topology.png)
+![Topology](screenshots/topology.png)
 
-| Device | Role |
-|---|---|
-| FortiGate 7.0.13 | Firewall, inter-VLAN routing, DHCP server, NAT |
-| Cisco IOSvL2 (SW1) | Layer 2 switch with 802.1Q trunk |
-| Windows Server 2012 R2 | Server in the SERVERS VLAN |
-| VPCS x2 | Client PCs in the USERS VLAN |
+```
+PC1 -- FGT --+-- ISP1 --+-- INTERNET
+             +-- ISP2 --+
+```
 
-## IP Addressing
+## IP addressing
 
-| VLAN | Name | Network | Gateway |
-|---|---|---|---|
-| 10 | USERS | 192.168.10.0/24 | 192.168.10.1 |
-| 20 | SERVERS | 192.168.20.0/24 | 192.168.20.1 |
+| Link | Network | Addresses |
+| --- | --- | --- |
+| LAN | 192.168.10.0/24 | FGT port3 .1, PC1 .100 |
+| FGT - ISP1 | 10.1.1.0/30 | FGT port1 .2, ISP1 Gi0/0 .1 |
+| FGT - ISP2 | 10.2.2.0/30 | FGT port2 .2, ISP2 Gi0/0 .1 |
+| ISP1 - INTERNET | 10.11.0.0/30 | ISP1 Gi0/1 .1, INTERNET Gi0/0 .2 |
+| ISP2 - INTERNET | 10.12.0.0/30 | ISP2 Gi0/1 .1, INTERNET Gi0/1 .2 |
+| INTERNET loopbacks | 8.8.8.8/32, 1.1.1.1/32 | Health check targets |
 
-- FortiGate `port1`: WAN, DHCP from the GNS3 NAT cloud
-- FortiGate `port2`: 802.1Q trunk to SW1 (VLAN 10 and 20)
-- DHCP for USERS: 192.168.10.100 - 192.168.10.200
-- SERVERS use static addressing (Windows Server: 192.168.20.10)
+## SD-WAN settings
 
-## Firewall Policies
+| Item | Value |
+| --- | --- |
+| Zone / members | `WAN`: port1 (ISP1, member 1), port2 (ISP2, member 2) |
+| Health check `Internet_HC` | ping to 8.8.8.8 and 1.1.1.1, interval 1000 ms, failtime 3, recoverytime 5 |
+| SLA | latency < 200 ms, jitter < 50 ms, packet loss < 5% |
+| Rule `LAN_Internet` | mode `sla`, source LAN-subnet, `priority-members 1 2` |
+
+## Firewall policies
 
 | # | Name | From | To | Services | NAT |
-|---|---|---|---|---|---|
-| 1 | Users-to-Internet | VLAN10 | port1 | HTTP, HTTPS, DNS, PING | Yes |
-| 2 | Users-to-Servers | VLAN10 | VLAN20 | PING, DNS, RDP | No |
-| 3 | Servers-to-Internet | VLAN20 | port1 | HTTP, HTTPS, DNS, PING | Yes |
-| 4 | Deny-All | any | any | ALL | No |
-
-Policy 4 is an explicit deny with logging enabled. Denied traffic that reaches it appears in Forward Traffic with action `deny`. Servers cannot initiate connections to Users. Logging is set to `all` on every policy.
-
-Management access is in-band. HTTPS and SSH are enabled on the VLAN20 interface (192.168.20.1) and the admin account is restricted with a trusthost entry for 192.168.20.0/24. `port1` on the WAN side answers ping only, so there is no admin listener on the untrusted side.
+| --- | --- | --- | --- | --- | --- |
+| 1 | LAN-to-Internet | port3 | WAN (zone) | HTTP, HTTPS, DNS, PING | Yes |
+| 2 | Deny-All | any | any | ALL | No |
 
 ## Verification
 
-**Functional tests** (`test-ping-success.png`)
-- Users receive an IP from the FortiGate DHCP server
-- Users reach the gateway, the server, and the internet
+**1. Baseline** (`1-baseline-health.png`, `1-baseline-session.png`)
+- `diagnose sys sdwan health-check`: both members `alive`, 0% loss, about 3 ms latency.
+- `diagnose sys session list`: PC1 sessions use policy 1, `sdwan_mbr_seq=1`, source-NAT to 10.1.1.2 via gateway 10.1.1.1 (ISP1).
+- The FortiGate also holds local probe sessions to 8.8.8.8 from both 10.1.1.2 and 10.2.2.2, so both links are monitored all the time.
 
-**Traffic logs** (`fortigate-logs-1.png`, `-2.png`, `-3.png`)
-- Forward Traffic logs show sessions matched to the correct policy
+**2. Failure** (`2-failover-pc1.png`, `2-failover-health.png`, `2-failover-session.png`)
+- Continuous `ping 8.8.8.8 -t` from PC1, then `shutdown` on `ISP1 Gi0/1`.
+- Measured outage on PC1: 3 failed pings (`icmp_seq` 28 to 30), about 3 seconds at VPCS's roughly 1 s ping interval. ISP1 answered those three with ICMP host unreachable, because it lost its default route when `Gi0/1` went down. Replies resumed at `icmp_seq` 31 through ISP2 with no change on PC1.
+- After the failure, `diagnose sys sdwan health-check` shows port1 as `state(dead)` with `packet-loss(100.000%)` and `sla_map=0x0`, while port2 stays `alive` with 0% loss and `sla_map=0x1`.
+- New PC1 sessions use `dev=5->4`, gateway 10.2.2.1, source-NAT to 10.2.2.2, `sdwan_mbr_seq=2`, and receive replies.
 
-**Security test**
-1. Before: Users can ping the server (`security-test-before.png`)
-2. The PING service was removed from the Users-to-Servers policy
-3. After: the ping is blocked by the firewall (`security-test-after.png`)
-4. The policy was then restored
+**3. Recovery** (`3-recovery-health-early.png`, `3-recovery-health.png`, `3-recovery-session.png`)
+- `no shutdown` on `ISP1 Gi0/1`.
+- Shortly after, port1 is `alive` again but still shows `packet-loss(74.000%)` and `sla_map=0x0`. The SLA measurement still contains the outage, so port1 does not meet the SLA yet.
+- Once the loss cleared, both members show `packet-loss(0.000%)` and `sla_map=0x1` again.
+- New PC1 sessions are back on port1: `dev=5->3`, gateway 10.1.1.1, source-NAT to 10.1.1.2, `sdwan_mbr_seq=1`, with replies.
 
-## Troubleshooting Notes
+## Troubleshooting notes
 
-**DHCP clients did not receive leases.**
-The FortiGate DHCP server had VCI matching enabled (`vci-match enable`, restricted to FortiSwitch and FortiExtender). Clients that do not send a Vendor Class ID, such as VPCS, were ignored. Resolved with:
+**`edit "Internet-HC"` failed with `char(-) is reserved`.** This FortiOS build rejects a hyphen in the health-check name. Because the `edit` failed, every following line of the pasted block ran in the wrong context and returned `Unknown action 0`. Renamed to `Internet_HC`.
 
-```
-config system dhcp server
-  edit 1
-    set vci-match disable
-  next
-end
-```
+**Commands returned `Unknown action 0` and the prompt showed `FGT (2) #`.** A large pasted block had stopped halfway and left the CLI inside `edit 2`. `diagnose` commands do not run in that context. Fixed with `next` and `end`, then pasted in smaller blocks.
 
-**Ping to the server failed even though routing was correct.**
-Windows Firewall was blocking inbound ICMP on the server. Resolved by adding an inbound ICMPv4 allow rule.
+**Factory-default health checks removed.** The FortiGate ships with checks such as `Default_Gmail` and `Default_AWS` that probe public hostnames. This lab has no DNS, so I deleted them and kept one check against the two loopbacks.
 
 ## Limitations and what I would do differently
 
-- The switch has no management VLAN or management IP in this build; that and a
-  logging host are the next step, not tested state.
-- FortiOS 7.0.13 is used because it is the FortiGate VM image available as a GNS3
-  appliance for this lab. FortiOS 7.0 passed End of Support on 30 September 2025,
-  so this is a lab constraint, not a deployment recommendation; current work would
-  start on 7.4 or 7.6.
-- The server runs Windows Server 2012 R2 because a prebuilt GNS3 qcow2 exists for
-  it. Microsoft ended support for 2012 R2 on 10 October 2023. It is a test host
-  for RDP and ICMP behaviour only; nothing here should be read as a recommendation
-  to run 2012 R2.
-- Policies match services, not applications or users. A production build would add
-  an application control profile and an IPS sensor on the internet-facing policy.
-- No redundancy: one firewall, one switch, one link. The graduation project
-  (two FortiGates on separate paths with OSPF) is the answer to that, and it is not in
-  this repository.
+- The health check is ping only. A production build would add an HTTP probe and tune thresholds per application.
+- Active/Backup only. No load balancing, and no per-application steering.
+- The INTERNET router is simulated, so the latency numbers (about 3 ms) are not realistic. This lab proves the failover logic, not real-world link quality.
+- Failover time is measured with VPCS pings at about 1 s granularity, so it is accurate to roughly one second.
+- Shutting `ISP1 Gi0/1` removes ISP1's default route, so ISP1 answers with ICMP host unreachable instead of silently dropping traffic. A silent black hole (for example an ACL dropping ICMP toward INTERNET) would be a harder test of the health check and might take longer to detect.
+- One FortiGate, one switchless LAN, no HA. FortiOS 7.0 is past end of support (see the note in Project 1), a lab constraint and not a recommendation.
+- The policy matches services, not applications or users. No security profiles are applied.
 
 ## Repository layout
 
 ```
-FW-config.conf              FortiGate configuration, sanitized (FortiOS 7.0.13)
-SW1-config.txt              Cisco IOSvL2 running configuration, sanitized
-Lab1.gns3                   GNS3 project file
-README.md                   This document
-LICENSE                     MIT
-.gitignore                  GNS3 runtime and editor artefacts
-topology.png                Topology diagram
-test-ping-success.png       Functional test: DHCP lease and pings
-fortigate-logs-1.png        Forward Traffic log
-fortigate-logs-2.png        Forward Traffic log
-fortigate-logs-3.png        Forward Traffic log
-security-test-before.png    Policy test: ping allowed
-security-test-after.png     Policy test: ping blocked
-Project2-IPsec-VPN/         Site-to-site IPsec VPN lab, see its README
+configs/FW-config.conf        FortiGate configuration, sanitized
+configs/ISP1-config.txt       ISP1 router
+configs/ISP2-config.txt       ISP2 router
+configs/INTERNET-config.txt   Simulated Internet router
+screenshots/                  Evidence referenced above
+README.md                     This document
 ```
-
-## Project 2
-
-The site-to-site IPsec VPN lab lives in [`Project2-IPsec-VPN/`](Project2-IPsec-VPN/README.md).

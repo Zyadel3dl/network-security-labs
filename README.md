@@ -139,10 +139,3 @@ security-test-before.png    Policy test: ping allowed
 security-test-after.png     Policy test: ping blocked
 ```
 
-## Related repositories
-
-The other labs in this series each have their own repository:
-
-- [project2-ipsec-vpn](https://github.com/Zyadel3dl/project2-ipsec-vpn) - site-to-site IPsec VPN between two FortiGates through an IOSv ISP router.
-- [project3-sdwan-dual-isp](https://github.com/Zyadel3dl/project3-sdwan-dual-isp) - dual-ISP SD-WAN with a health check and automatic failover.
-- [campus-network-noc](https://github.com/Zyadel3dl/campus-network-noc) - the graduation project: a highly available campus network with a NOC.
